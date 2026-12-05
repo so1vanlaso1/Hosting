@@ -89,6 +89,31 @@ QUANT=UD-Q8_K_XL bash ./3-start-server.sh
 
 The original ngrok tunnel script is retained. Start the authenticated server first, then run bash ./4-start-tunnel.sh with your ngrok authtoken (or NGROK_AUTHTOKEN). Use its HTTPS address plus /v1 in your OpenAI client. Keep your API key private and consider ngrok access controls/rate limits. The ngrok authtoken is not the inference API key. The optional logging proxy is retained but is not started by the Linux launcher; it records full prompts and outputs if manually enabled.
 
+## OpenCode on a separate local machine
+
+The remote A6000 runs inference only; OpenCode runs on your workstation and executes its coding tools there. Keep the authenticated llama-server running and use a second terminal on the GPU host for the tunnel.
+
+~~~bash
+bash ./4-start-tunnel.sh
+# In another terminal on the GPU host, retrieve the public HTTPS URL:
+curl -s http://127.0.0.1:4040/api/tunnels
+# Read your generated API key privately:
+cat api-key.txt
+~~~
+
+On the local machine, copy the appropriate example from this repository into your project's opencode.json (merge with any existing config, rather than overwriting it). Check opencode --version: use opencode.v2.example.json for v2, or opencode.v1.example.json for v1. Set these environment variables in the process that runs OpenCode:
+
+~~~bash
+export QWEN_REMOTE_BASE_URL="https://YOUR-NGROK-HOST/v1"
+export QWEN_REMOTE_API_KEY="YOUR-GENERATED-LLAMA-API-KEY"
+curl -H "Authorization: Bearer $QWEN_REMOTE_API_KEY" "$QWEN_REMOTE_BASE_URL/models"
+opencode run --model qwen-remote/qwen4-35b-a3b "Explain this repository"
+~~~
+
+On Windows PowerShell, use $env:QWEN_REMOTE_BASE_URL and $env:QWEN_REMOTE_API_KEY instead of export. The model alias is qwen4-35b-a3b. The config advertises tool calling and image input; verify actual tool calls, streaming, and image attachments before relying on them. The local OpenCode context limit must match the server CTX value. For coding experiments, restart the remote server with THINKING=on if desired, then test reasoning and tool compatibility. If your ngrok URL changes, update QWEN_REMOTE_BASE_URL. Neither example contains secrets.
+
+OpenCode documentation: https://opencode.ai/docs/models/ and https://opencode.ai/docs/providers/
+
 ## Upstream references
 
 - https://unsloth.ai/docs/models/qwen4
