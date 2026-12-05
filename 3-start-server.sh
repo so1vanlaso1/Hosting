@@ -1,56 +1,54 @@
 #!/usr/bin/env bash
-#
-# 3-start-server.sh - Linux equivalent of 3-start-server.ps1.
-# Launches llama-server with the Gemma 4 E4B model + MTP, bound to all
-# interfaces so the OpenAI-compatible API is reachable remotely.
-#
-#   <host>:8080/                     browser chat UI
-#   <host>:8080/health               health check
-#   <host>:8080/v1/chat/completions  OpenAI-compatible chat
-#
-# Override any tunable inline, e.g.:  PORT=9000 CTX=16000 bash ./3-start-server.sh
-#
-# Run:  bash ./3-start-server.sh
-#
 set -euo pipefail
 cd "$(dirname "$0")"
-
-# --- tunables (env-overridable) ---------------------------------------------
 PORT="${PORT:-8080}"
-HOSTBIND="${HOSTBIND:-0.0.0.0}"   # 0.0.0.0 = reachable from outside; 127.0.0.1 = local only
-NGL="${NGL:-99}"                  # GPU layers (all). Lower (e.g. 30) only if you hit VRAM OOM.
-CTX="${CTX:-131072}"              # full 128k context; fits in 16 GB with flash-attention on
-FA="${FA:-on}"                    # flash-attention: on for Blackwell/Ampere+ (RTX 5060 Ti).
-                                  # Set FA=off only for a Turing card (GTX 16/20-series).
-KV="${KV:-q8_0}"                  # KV cache type. q8_0 ~halves KV VRAM (requires FA=on);
-                                  # use KV=f16 for max quality (16 GB has room).
-ALIAS="gemma-4-E4B-it"
+HOSTBIND="${HOSTBIND:-127.0.0.1}"
+CTX="${CTX:-32768}"
+NGL="${NGL:-999}"
+KV="${KV:-q8_0}"
+QUANT="${QUANT:-UD-Q8_K_XL}"
+BATCH="${BATCH:-512}"
+UBATCH="${UBATCH:-256}"
+VISION="${VISION:-0}"
+MTP="${MTP:-0}"
+MTP_DEPTH="${MTP_DEPTH:-1}"
+THINKING="${THINKING:-on}"
 SERVER="${SERVER:-llama.cpp/build/bin/llama-server}"
-MODEL="models/gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf"
-MTP="models/mtp-gemma-4-E4B-it.gguf"
-
-[ -x "$SERVER" ] || { echo "Missing $SERVER. Run ./1-setup.sh first."; exit 1; }
-[ -f "$MODEL"  ] || { echo "Missing $MODEL. Run ./2-download-model.sh first."; exit 1; }
-[ -f "$MTP"    ] || { echo "Missing $MTP (MTP drafter). Run ./2-download-model.sh first."; exit 1; }
-
-echo
-echo "  Starting llama-server"
-echo "  ---------------------------------------------------------------"
-echo "  Local : http://localhost:$PORT"
-echo "  API   : http://<this-host>:$PORT/v1/chat/completions"
-echo "  Model : $ALIAS"
-echo "  Auth  : (none - OPEN access; gate it before exposing publicly)"
-echo "  ---------------------------------------------------------------"
-echo
-
-# Tuned for the RTX 5060 Ti (Blackwell): flash-attention ON runs MTP + FA +
-# quantized KV + full 128k context all together. On a Turing card: FA=off KV=f16.
-exec "$SERVER" \
-  -m "$MODEL" \
-  --host "$HOSTBIND" --port "$PORT" \
-  -ngl "$NGL" -c "$CTX" \
-  -fa "$FA" -ctk "$KV" -ctv "$KV" \
-  -np 1 -ctxcp 8 \
-  -md "$MTP" --spec-type draft-mtp --spec-draft-n-max 4 --spec-draft-ngl 99 \
-  --jinja --alias "$ALIAS" \
-  --reasoning on --reasoning-format deepseek --reasoning-budget -1
+ALIAS="qwen4-35b-a3b"
+case "$QUANT" in UD-Q8_K_XL|UD-Q6_K_XL) ;; *) echo "Unsupported quant: $QUANT" >&2; exit 1;; esac
+PREFIX="models/$QUANT/Qwen4-35B-A3B-$QUANT"
+MODEL="$PREFIX-00001-of-00002.gguf"
+[ -x "$SERVER" ] || { echo "Missing server; run 1-setup.sh." >&2; exit 1; }
+[ -s "$MODEL" ] && [ -s "$PREFIX-00002-of-00002.gguf" ] || { echo "Missing shards; run 2-download-model.sh with matching QUANT." >&2; exit 1; }
+# Never expose an unauthenticated inference API. Keep the generated secret local.
+umask 077
+if [ -z "${LLAMA_API_KEY:-}" ]; then
+  if [ ! -s api-key.txt ]; then
+    openssl rand -hex 32 > api-key.txt
+  fi
+  LLAMA_API_KEY="$(tr -d '\r\n' < api-key.txt)"
+fi
+[ -n "$LLAMA_API_KEY" ] || { echo "Empty API key." >&2; exit 1; }
+# Store an override locally too so the test client uses the correct key.
+printf '%s\n' "$LLAMA_API_KEY" > api-key.txt
+chmod 600 api-key.txt
+args=(-m "$MODEL" --host "$HOSTBIND" --port "$PORT" --api-key "$LLAMA_API_KEY" --alias "$ALIAS")
+args+=(-ngl "$NGL" -c "$CTX" -fa on -ctk "$KV" -ctv "$KV" -np 1 -b "$BATCH" -ub "$UBATCH")
+args+=(--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU --jinja)
+case "$THINKING" in
+  on) args+=(--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0);;
+  off) args+=(--reasoning off --temp 0.7 --top-p 0.8 --top-k 20 --min-p 0.0 --presence-penalty 1.5);;
+  *) echo "THINKING must be on or off." >&2; exit 1;;
+esac
+if [ "$VISION" = 1 ]; then
+  [ -s models/mmproj-BF16.gguf ] || { echo "Run VISION=1 bash ./2-download-model.sh first." >&2; exit 1; }
+  args+=(--mmproj models/mmproj-BF16.gguf)
+fi
+if [ "$MTP" = 1 ]; then
+  # Experimental: CUDA replay crash reported at depths >=2 (upstream #33673).
+  args+=(--spec-type draft-mtp --spec-draft-n-max "$MTP_DEPTH")
+fi
+echo "Qwen4 $QUANT | context=$CTX | vision=$VISION | MTP=$MTP"
+echo "API: http://$HOSTBIND:$PORT/v1 | key stored in api-key.txt"
+echo "Engram: CPU / NVMe lazy mmap; core layers: GPU"
+exec "$SERVER" "${args[@]}"

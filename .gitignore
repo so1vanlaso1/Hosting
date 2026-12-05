@@ -56,3 +56,10 @@ $RECYCLE.BIN/
 *~
 .idea/
 .vscode/
+
+# Qwen4 local artifacts and secrets
+.venv/
+models/
+llama.cpp/
+api-key.txt
+ngrok-authtoken.txt
