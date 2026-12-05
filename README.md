@@ -1,4 +1,4 @@
-# Hosting Qwen4-35B-A3B (8-bit) on RTX A6000
+# Hosting Qwen4-35B-A3B (6-bit Vision) on RTX A6000
 
 Linux/CUDA deployment branch for a single RTX A6000 48 GB. The main branch remains the Gemma deployment. The legacy PowerShell scripts in this branch are unchanged Gemma scripts; do not use them for Qwen4.
 
@@ -6,8 +6,8 @@ Linux/CUDA deployment branch for a single RTX A6000 48 GB. The main branch remai
 
 - Linux (Ubuntu/Debian recommended), NVIDIA driver and compatible CUDA toolkit with nvcc.
 - RTX A6000 48 GiB (SM 86); CUDA_ARCH can override the target.
-- 64 GB host RAM preferred, NVMe SSD, at least 100 GB free for Q8 and build files.
-- Q8 download: 62.3 GB (40.5 GB core + 21.8 GB engram). Runtime memory and speed depend on context, free VRAM, system RAM and SSD.
+- 64 GB host RAM preferred, NVMe SSD, at least 80–100 GB free for Q6, vision projector and build files.
+- Default UD-Q6_K_XL download: about 52.2 GB (30.5 GB core + 21.8 GB engram, rounded), plus about 903 MB BF16 vision projector. Runtime memory and speed depend on context, free VRAM, system RAM and SSD.
 - Fix or verify CUDA if nvidia-smi reports a driver/library mismatch.
 
 ## Install and run
@@ -30,6 +30,8 @@ In another terminal:
 cd Hosting-Qwen4
 curl http://127.0.0.1:8080/health
 .venv/bin/python test_client.py
+# Test reading an image (substitute your local image path):
+.venv/bin/python test_client.py --image cover.jpg
 watch -n 1 nvidia-smi
 ~~~
 
@@ -44,15 +46,15 @@ Environment variables can be passed before each script:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| QUANT | UD-Q8_K_XL | Q8; alternative UD-Q6_K_XL |
+| QUANT | UD-Q6_K_XL | Q6; alternative UD-Q8_K_XL |
 | CTX | 32768 | Context tokens, one slot |
 | NGL | 999 | Offload all possible layers to GPU |
 | KV | q8_0 | K/V cache type |
 | BATCH / UBATCH | 512 / 256 | Prompt processing buffers |
-| VISION | 0 | Download and load BF16 projector when 1 |
+| VISION | 1 | Download and load BF16 projector; set 0 for text-only |
 | MTP | 0 | Enable native speculative decoding when 1 |
 | MTP_DEPTH | 1 | Experimental draft depth; avoid >=2 until CUDA issue #33673 is fixed |
-| THINKING | on | Set off for non-thinking sampling |
+| THINKING | off | Non-thinking by default for OCR; set on for reasoning |
 | PORT | 8080 | Server port |
 | HOSTBIND | 127.0.0.1 | Set 0.0.0.0 only for intended LAN access |
 | LLAMA_API_KEY | auto-generated | Optional custom secret |
@@ -62,9 +64,12 @@ The engram is explicitly assigned to CPU with mmap and lazy loading; the core mo
 ## Optional features
 
 ~~~bash
-# Vision: stop the running server before restarting
-VISION=1 bash ./2-download-model.sh
-VISION=1 bash ./3-start-server.sh
+# Vision is enabled by default. Stop server before restarting.
+# Text-only mode if desired:
+VISION=0 bash ./3-start-server.sh
+
+# Enable thinking if desired
+THINKING=on bash ./3-start-server.sh
 
 # Native MTP (experimental; start with depth 1)
 MTP=1 bash ./3-start-server.sh
@@ -72,12 +77,12 @@ MTP=1 bash ./3-start-server.sh
 # Increase context only after measuring available VRAM
 CTX=65536 bash ./3-start-server.sh
 
-# If Q8 runs out of VRAM, reduce context/batch first
+# If VRAM is insufficient, reduce context/batch first
 CTX=16384 BATCH=256 UBATCH=128 bash ./3-start-server.sh
 
-# Lower weight precision if more headroom is needed
-QUANT=UD-Q6_K_XL bash ./2-download-model.sh
-QUANT=UD-Q6_K_XL bash ./3-start-server.sh
+# Optional higher weight precision (requires more VRAM)
+QUANT=UD-Q8_K_XL bash ./2-download-model.sh
+QUANT=UD-Q8_K_XL bash ./3-start-server.sh
 ~~~
 
 ## Remote access

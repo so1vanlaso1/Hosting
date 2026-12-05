@@ -2,8 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 REPO="unsloth/Qwen4-35B-A3B-GGUF"
-QUANT="${QUANT:-UD-Q8_K_XL}"
-VISION="${VISION:-0}"
+QUANT="${QUANT:-UD-Q6_K_XL}"
+VISION="${VISION:-1}"
 case "$QUANT" in UD-Q8_K_XL|UD-Q6_K_XL) ;; *) echo "Supported profiles: UD-Q8_K_XL, UD-Q6_K_XL" >&2; exit 1;; esac
 HF="${HF:-.venv/bin/hf}"
 if [ ! -x "$HF" ]; then HF="$(command -v hf || true)"; fi
