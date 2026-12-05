@@ -1,21 +1,22 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
+export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-1}"
 PORT="${PORT:-8080}"
 HOSTBIND="${HOSTBIND:-127.0.0.1}"
-CTX="${CTX:-32768}"
+CTX="${CTX:-1048576}"
 NGL="${NGL:-999}"
 KV="${KV:-q8_0}"
-QUANT="${QUANT:-UD-Q6_K_XL}"
+QUANT="${QUANT:-UD-Q4_K_XL}"
 BATCH="${BATCH:-512}"
 UBATCH="${UBATCH:-256}"
 VISION="${VISION:-1}"
 MTP="${MTP:-0}"
 MTP_DEPTH="${MTP_DEPTH:-1}"
-THINKING="${THINKING:-off}"
+THINKING="${THINKING:-on}"
 SERVER="${SERVER:-llama.cpp/build/bin/llama-server}"
 ALIAS="qwen4-35b-a3b"
-case "$QUANT" in UD-Q8_K_XL|UD-Q6_K_XL) ;; *) echo "Unsupported quant: $QUANT" >&2; exit 1;; esac
+case "$QUANT" in UD-Q4_K_XL|UD-Q8_K_XL|UD-Q6_K_XL) ;; *) echo "Unsupported quant: $QUANT" >&2; exit 1;; esac
 PREFIX="models/$QUANT/Qwen4-35B-A3B-$QUANT"
 MODEL="$PREFIX-00001-of-00002.gguf"
 [ -x "$SERVER" ] || { echo "Missing server; run 1-setup.sh." >&2; exit 1; }
@@ -48,7 +49,7 @@ if [ "$MTP" = 1 ]; then
   # Experimental: CUDA replay crash reported at depths >=2 (upstream #33673).
   args+=(--spec-type draft-mtp --spec-draft-n-max "$MTP_DEPTH")
 fi
-echo "Qwen4 $QUANT | context=$CTX | vision=$VISION | MTP=$MTP"
+echo "Qwen4 $QUANT | context=$CTX | vision=$VISION | MTP=$MTP | CUDA_VISIBLE_DEVICES=$CUDA_VISIBLE_DEVICES"
 echo "API: http://$HOSTBIND:$PORT/v1 | key stored in api-key.txt"
 echo "Engram: CPU / NVMe lazy mmap; core layers: GPU"
 exec "$SERVER" "${args[@]}"

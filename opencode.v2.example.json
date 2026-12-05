@@ -3,7 +3,7 @@
   "model": "qwen-remote/qwen4-35b-a3b",
   "providers": {
     "qwen-remote": {
-      "name": "Remote Qwen4 A6000",
+      "name": "Remote Qwen4 RTX 6000 Ada",
       "env": [
         "QWEN_REMOTE_API_KEY"
       ],
@@ -14,7 +14,7 @@
       },
       "models": {
         "qwen4-35b-a3b": {
-          "name": "Qwen4 35B A3B Q6 Vision",
+          "name": "Qwen4 35B A3B Q4 Vision (1M)",
           "capabilities": {
             "tools": true,
             "input": [
@@ -26,8 +26,8 @@
             ]
           },
           "limit": {
-            "context": 32768,
-            "output": 8192
+            "context": 1048576,
+            "output": 16384
           }
         }
       }

@@ -3,7 +3,7 @@
   "model": "qwen-remote/qwen4-35b-a3b",
   "provider": {
     "qwen-remote": {
-      "name": "Remote Qwen4 A6000",
+      "name": "Remote Qwen4 RTX 6000 Ada",
       "npm": "@ai-sdk/openai-compatible",
       "options": {
         "baseURL": "{env:QWEN_REMOTE_BASE_URL}",
@@ -11,7 +11,7 @@
       },
       "models": {
         "qwen4-35b-a3b": {
-          "name": "Qwen4 35B A3B Q6 Vision",
+          "name": "Qwen4 35B A3B Q4 Vision (1M)",
           "tool_call": true,
           "attachment": true,
           "modalities": {
@@ -24,8 +24,8 @@
             ]
           },
           "limit": {
-            "context": 32768,
-            "output": 8192
+            "context": 1048576,
+            "output": 16384
           }
         }
       }

@@ -2,9 +2,9 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 REPO="unsloth/Qwen4-35B-A3B-GGUF"
-QUANT="${QUANT:-UD-Q6_K_XL}"
+QUANT="${QUANT:-UD-Q4_K_XL}"
 VISION="${VISION:-1}"
-case "$QUANT" in UD-Q8_K_XL|UD-Q6_K_XL) ;; *) echo "Supported profiles: UD-Q8_K_XL, UD-Q6_K_XL" >&2; exit 1;; esac
+case "$QUANT" in UD-Q4_K_XL|UD-Q8_K_XL|UD-Q6_K_XL) ;; *) echo "Supported profiles: UD-Q4_K_XL, UD-Q6_K_XL, UD-Q8_K_XL" >&2; exit 1;; esac
 HF="${HF:-.venv/bin/hf}"
 if [ ! -x "$HF" ]; then HF="$(command -v hf || true)"; fi
 [ -n "$HF" ] || { echo "Run 1-setup.sh first." >&2; exit 1; }

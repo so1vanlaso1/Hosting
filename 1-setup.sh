@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Qwen4 CUDA setup for Linux, RTX A6000 (Ampere).
+# Qwen4 CUDA setup for Linux, RTX 6000 Ada.
 set -euo pipefail
 cd "$(dirname "$0")"
-CUDA_ARCH="${CUDA_ARCH:-86}"
+CUDA_ARCH="${CUDA_ARCH:-89}"
 LLAMA_RELEASE="${LLAMA_RELEASE:-master}"
 JOBS="${JOBS:-4}"
 if command -v apt-get >/dev/null; then
